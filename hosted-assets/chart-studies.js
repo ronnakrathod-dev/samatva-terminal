@@ -53,3 +53,151 @@ export function sessionSlotRVOL(bars,lookback=10,minimum=5){
  });
 }
 export function volumeProfile(bars,bins=32){const valid=bars.filter(b=>Number.isFinite(b.v)&&b.v>=0);if(valid.length!==bars.length||!valid.length)return null;const lo=Math.min(...valid.map(b=>b.l)),hi=Math.max(...valid.map(b=>b.h)),step=(hi-lo)/bins;if(!(step>0))return null;const volumes=Array(bins).fill(0);for(const b of valid){const start=Math.max(0,Math.min(bins-1,Math.floor((b.l-lo)/step))),end=Math.max(0,Math.min(bins-1,Math.floor((b.h-lo)/step)));for(let j=start;j<=end;j++)volumes[j]+=b.v/(end-start+1)}const total=volumes.reduce((a,b)=>a+b,0);if(!total)return null;const poc=volumes.indexOf(Math.max(...volumes));let l=poc,r=poc,sum=volumes[poc];while(sum<total*.7&&(l>0||r<bins-1)){if(r<bins-1&&(l===0||volumes[r+1]>volumes[l-1]))sum+=volumes[++r];else sum+=volumes[--l]}return{lo,step,volumes,poc:lo+(poc+.5)*step,val:lo+l*step,vah:lo+(r+1)*step,total}}
+
+// Causal Smart Zone Map (open-formula OHLCV + ATR supply/demand zone study).
+// Default parameters match SZM (10, 14, 0.4, 0.8, 3, 1.5, 20, 1, 2.5).
+export function computeSmartZoneMap(bars, opts = {}) {
+  const {
+    pivotLen = 10,
+    atrLen = 14,
+    zoneThickMult = 0.4,
+    mergeDistMult = 0.8,
+    maxScoreCap = 3,
+    minScore = 1.5,
+    volLen = 20,
+    breakBufferMult = 1.0,
+    highScoreHighlight = 2.5,
+    maxZones = 6,
+  } = opts;
+  if (!Array.isArray(bars) || bars.length < 10) {
+    return { zones: [], breaks: [], nextResistance: null, nextSupport: null, params: { pivotLen, atrLen, zoneThickMult, mergeDistMult, maxScoreCap, minScore, volLen, breakBufferMult, highScoreHighlight } };
+  }
+  const n = bars.length;
+  const effPivot = Math.max(2, Math.min(pivotLen, Math.floor(n / 6)));
+  const atr = new Array(n).fill(0);
+  let trSum = 0;
+  for (let i = 0; i < n; i++) {
+    const b = bars[i], p = bars[i - 1];
+    const tr = p ? Math.max(b.h - b.l, Math.abs(b.h - p.c), Math.abs(b.l - p.c)) : Math.max(0, b.h - b.l);
+    if (i < atrLen) {
+      trSum += tr;
+      atr[i] = trSum / (i + 1);
+    } else {
+      atr[i] = ((atrLen - 1) * atr[i - 1] + tr) / atrLen;
+    }
+  }
+  const volEma = new Array(n).fill(0);
+  const k = 2 / (volLen + 1);
+  for (let i = 0; i < n; i++) {
+    const v = Number.isFinite(bars[i].v) && bars[i].v > 0 ? bars[i].v : 0;
+    volEma[i] = i === 0 ? v : v * k + volEma[i - 1] * (1 - k);
+  }
+  const rawZones = [];
+  const breaks = [];
+  const addOrMerge = (side, price, pIdx, knownIdx) => {
+    const curAtr = atr[pIdx] > 0 ? atr[pIdx] : price * 0.008;
+    const half = Math.max(price * 0.0012, curAtr * zoneThickMult * 0.5);
+    const mergeTol = curAtr * mergeDistMult;
+    const vRatio = volEma[pIdx] > 0 && Number.isFinite(bars[pIdx].v) ? Math.min(2.0, bars[pIdx].v / volEma[pIdx]) : 1.0;
+    const target = rawZones.find(z => z.side === side && Math.abs(z.mid - price) <= mergeTol);
+    if (target) {
+      const total = target.touches + 1;
+      target.mid = (target.mid * target.touches + price) / total;
+      target.low = Math.min(target.low, price - half);
+      target.high = Math.max(target.high, price + half);
+      target.touches = total;
+      target.volSum += vRatio;
+      target.lastTouch = pIdx;
+      target.score = Math.min(maxScoreCap, Number((target.touches * 0.65 + (target.volSum / target.touches) * 0.85).toFixed(1)));
+      target.strong = target.score >= highScoreHighlight;
+    } else {
+      const initScore = Math.min(maxScoreCap, Number((0.65 + vRatio * 0.85).toFixed(1)));
+      rawZones.push({
+        side,
+        mid: price,
+        low: price - half,
+        high: price + half,
+        start: pIdx,
+        known: knownIdx,
+        lastTouch: pIdx,
+        touches: 1,
+        volSum: vRatio,
+        score: initScore,
+        strong: initScore >= highScoreHighlight,
+        brokenAt: null,
+        state: 'active',
+        lastBreakDir: 0,
+      });
+    }
+  };
+
+  for (let i = 0; i < n; i++) {
+    const p = i - effPivot;
+    if (p >= effPivot) {
+      const center = bars[p];
+      let isHigh = true, isLow = true;
+      for (let j = p - effPivot; j <= i; j++) {
+        if (j === p) continue;
+        if (bars[j].h >= center.h) isHigh = false;
+        if (bars[j].l <= center.l) isLow = false;
+        if (!isHigh && !isLow) break;
+      }
+      if (isHigh) addOrMerge('R', center.h, p, i);
+      if (isLow) addOrMerge('S', center.l, p, i);
+    }
+    const bar = bars[i];
+    const prev = bars[i - 1];
+    const pad = Math.max(0, (atr[i] || 0) * breakBufferMult * 0.08);
+    if (!prev) continue;
+    for (const z of rawZones) {
+      if (i <= z.known) continue;
+      // Count clean rejection touch
+      if (i - z.lastTouch > 3 && bar.l <= z.high && bar.h >= z.low) {
+        if ((z.side === 'S' && bar.c > z.low) || (z.side === 'R' && bar.c < z.high)) {
+          z.touches += 1;
+          const vRatio = volEma[i] > 0 && Number.isFinite(bar.v) ? Math.min(2.0, bar.v / volEma[i]) : 1.0;
+          z.volSum += vRatio;
+          z.lastTouch = i;
+          z.score = Math.min(maxScoreCap, Number((z.touches * 0.5 + (z.volSum / z.touches) * 0.6).toFixed(1)));
+          z.strong = z.score >= highScoreHighlight;
+        }
+      }
+      // Track crisp break/reclaim events matching Dhan SZM visual
+      if (z.side === 'S' && prev.c >= z.low && bar.c < z.low - pad && z.lastBreakDir !== -1) {
+        z.lastBreakDir = -1;
+        z.brokenAt = i;
+        breaks.push({ index: i, t: bar.t, price: bar.l, side: 'S', dir: -1, label: 'Break' });
+      } else if (z.side === 'S' && prev.c <= z.high && bar.c > z.high + pad && z.lastBreakDir === -1) {
+        z.lastBreakDir = 1;
+        breaks.push({ index: i, t: bar.t, price: bar.h, side: 'S', dir: 1, label: 'Break' });
+      } else if (z.side === 'R' && prev.c <= z.high && bar.c > z.high + pad && z.lastBreakDir !== 1) {
+        z.lastBreakDir = 1;
+        z.brokenAt = i;
+        breaks.push({ index: i, t: bar.t, price: bar.h, side: 'R', dir: 1, label: 'Break' });
+      } else if (z.side === 'R' && prev.c >= z.low && bar.c < z.low - pad && z.lastBreakDir === 1) {
+        z.lastBreakDir = -1;
+        breaks.push({ index: i, t: bar.t, price: bar.l, side: 'R', dir: -1, label: 'Break' });
+      }
+    }
+  }
+
+  const lastClose = bars[n - 1].c;
+  const eligible = rawZones
+    .filter(z => z.score >= minScore || z.touches >= 2)
+    .sort((a, b) => Math.abs(a.mid - lastClose) - Math.abs(b.mid - lastClose));
+  const resZones = eligible.filter(z => z.side === 'R').slice(0, Math.ceil(maxZones / 2));
+  const supZones = eligible.filter(z => z.side === 'S').slice(0, Math.floor(maxZones / 2));
+  const zones = [...resZones, ...supZones].sort((a, b) => b.mid - a.mid);
+  const above = zones.filter(z => z.low >= lastClose * 0.998 || z.mid > lastClose).sort((a, b) => a.mid - b.mid)[0] || null;
+  const below = zones.filter(z => z.high <= lastClose * 1.002 || z.mid < lastClose).sort((a, b) => b.mid - a.mid)[0] || null;
+  const nextResistance = above ? { price: above.mid, low: above.low, high: above.high, pct: ((above.mid - lastClose) / lastClose) * 100, touches: above.touches, score: above.score } : null;
+  const nextSupport = below ? { price: below.mid, low: below.low, high: below.high, pct: ((below.mid - lastClose) / lastClose) * 100, touches: below.touches, score: below.score } : null;
+  return {
+    zones,
+    breaks: breaks.slice(-24),
+    nextResistance,
+    nextSupport,
+    lastClose,
+    params: { pivotLen: effPivot, atrLen, zoneThickMult, mergeDistMult, maxScoreCap, minScore, volLen, breakBufferMult, highScoreHighlight },
+  };
+}

@@ -21,7 +21,7 @@ import {drawingTools,drawingMarkup,drawingPanel} from '/chart-drawing-tools.js';
 import {chartContext,openPeriod,swingLevels,beforeDailyClose} from '/chart-intelligence.js';
 import {briefHTML} from '/chart-brief.js';
 import {enrichIndicators,overlayStudies,paneStudies} from '/indicator-library.js';
-import {structureStudies,anchoredVWAP,sessionVWAP,relativeVolume,sessionSlotRVOL,volumeProfile} from '/chart-studies.js';
+import {structureStudies,anchoredVWAP,sessionVWAP,relativeVolume,sessionSlotRVOL,volumeProfile,computeSmartZoneMap} from '/chart-studies.js';
 import {drawOverlays} from '/chart-overlays.js';
 import {drawBlueprintOverlay} from '/chart-blueprint.js';
 import {seriesLabels,seriesPattern} from '/chart-legend.js';
@@ -147,7 +147,7 @@ export function mountChart(host,bars,{symbol='Price',benchmark=[],advanced=false
   const structure={levels:[],pivots:[],zones:[],blocks:[],...prior,events:[]};
   return [...completed,{...enriched.at(-1),partial:true,context:completed.at(-1)?.context||null,structure}];
  }
- bars=rebuildStructure();let anchorIndex=0,anchorValues=anchoredVWAP(bars,0);try{const requested=new URLSearchParams(location.hash.split('?')[1]||'').get('anchor');
+ bars=rebuildStructure();const smartZones=computeSmartZoneMap(partial?bars.slice(0,-1):bars);let anchorIndex=0,anchorValues=anchoredVWAP(bars,0);try{const requested=new URLSearchParams(location.hash.split('?')[1]||'').get('anchor');
  const stored=localStorage.getItem('equora:chart-anchor:'+symbol+':'+frame);
  const legacy=localStorage.getItem('aether:chart-anchor:'+symbol);
  if(requested||stored||legacy){const found=bars.findIndex(b=>requested?new Date(b.t).toISOString().slice(0,10)>=requested:stored?b.t===Number(stored):new Date(b.t).toISOString().slice(0,10)>=legacy);if(found>=0){anchorIndex=found;anchorValues=anchoredVWAP(bars,found)}}}catch{}let appearance={mode:'candles',up:'#22c55e',down:'#e8687d',rvol:2,sensitivity:'calm',brief:true,theme:'workspace',paletteVersion:3,candlePalette:'default',customColors:{}};try{const a=JSON.parse(localStorage.getItem('aether:chart-appearance')||'{}');if(['hollow-up','hollow','candles','heikin','ohlc','line'].includes(a.mode))appearance.mode=a.paletteVersion>=3?a.mode:(a.mode==='candles'?'hollow':a.mode);for(const k of['up','down'])if(/^#[0-9a-f]{6}$/i.test(a[k])&&a.customColors?.[k]===true){appearance.customColors[k]=true;appearance[k]=a[k].toLowerCase();}if(a.candlePalette==='bloomberg'&&!a.customColors?.up&&!a.customColors?.down)appearance.candlePalette='bloomberg';if(a.rvol>=1&&a.rvol<=10)appearance.rvol=a.rvol;if(['calm','balanced','responsive'].includes(a.sensitivity))appearance.sensitivity=a.sensitivity;if(typeof a.brief==='boolean')appearance.brief=a.brief;if(['workspace','light','dark','midnight','black'].includes(a.theme))appearance.theme=a.theme}catch{}let expanded=false,inspection=false,disposed=false,measuring=false,anchoring=false,ruler=[],hitTest=null,originalOverflow='';let span=Math.min(initialView?.span||260,bars.length),end=bars.length-1,hover=null,hoverY=null,drag=null,yZoom=1,yOffset=0,lastPlotTop=26,lastPlotPriceH=320;
@@ -158,12 +158,13 @@ export function mountChart(host,bars,{symbol='Price',benchmark=[],advanced=false
  if(advanced){
   try{saved=JSON.parse(localStorage.getItem(studyKey)||localStorage.getItem('aether:chart-template')||'{}')||{};}catch{}
  }
- const state={eventAnchor:false,auctionLevels:false,volumeHeat:false,autoAvwap:false,elderImpulse:false,ema20:false,ema50:false,ema200:false,bands:false,benchmark:false,log:false,regression:false,donchian:false,squeeze:false,divergence:false,swingLevels:false,volume:advanced,rvol:false,macd:false,structure:false,liquidity:false,levelMap:false,fvg:false,premium:false,orderblocks:false,profile:false,classicpivots:false,sessionvwap:false,customvwap:false,sma50:false,sma200:false,supertrend:false,keltner:false,hma55:false,kama:false,chandelier:false,rangeContext:false,fibonacci:false};
+ const state={eventAnchor:false,auctionLevels:false,volumeHeat:false,autoAvwap:false,elderImpulse:false,ema20:false,ema50:false,ema200:false,bands:false,benchmark:false,log:false,regression:false,donchian:false,squeeze:false,divergence:false,swingLevels:false,volume:advanced,rvol:false,macd:false,structure:false,liquidity:false,levelMap:false,fvg:false,premium:false,orderblocks:false,profile:false,classicpivots:false,sessionvwap:false,customvwap:false,sma50:false,sma200:false,supertrend:false,keltner:false,hma55:false,kama:false,chandelier:false,rangeContext:false,fibonacci:false,smartZoneMap:false};
  if(advanced){
   for(const key of Object.keys(state)){
    if(typeof saved[key]==='boolean'&&(key!=='structure'||saved._structureVersion===2))state[key]=saved[key];
   }
  }
+ try{if(new URLSearchParams(location.hash.split('?')[1]||'').get('szm')==='1')state.smartZoneMap=true;}catch{}
  let secondarySwingLevels=advanced&&saved._secondarySwingLevels===true;
  const unavailableSelections=new Set();
  const lowerLabels={none:'None',cvd:'Estimated volume delta · 20 bars',obvStrict:'OBV + 20EMA · Window Flow',futuresOi:'Futures open interest',futuresBasis:'Futures Basis · Premium/Discount %',ttmSqueeze:'Squeeze momentum',direction14:'ADX / +DI / −DI 14',trendQuality:'LinReg Slope & R² · Trend Quality',rsi:'RSI 14',stoch:'Stochastic RSI',mfi:'Money Flow Index',cmf:'Chaikin Money Flow',relative:'Relative strength vs '+benchmarkName,
@@ -292,6 +293,7 @@ export function mountChart(host,bars,{symbol='Price',benchmark=[],advanced=false
  if(!intraday&&lower.some(k=>k==='futuresOi'||k==='futuresBasis'))ensureFutures();
  if(alignedCount<2)state.benchmark=false;
  const formatDate=t=>intraday?new Date(t).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):new Date(t).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',year:'numeric'});let levels=[];if(advanced){try{levels=JSON.parse(localStorage.getItem('aether:levels:'+symbol)||'[]').filter(x=>typeof x==='number'&&Number.isFinite(x)&&x>0).slice(0,12)}catch{}}const studies=[...overlayStudies,['volumeHeat','Session traded-volume heatmap','Auction market','Estimated share of session volume at each fixed-grid price bin.'],['auctionLevels','Session auction POC and value area','Auction market','Developing session POC and 70% paired-bin value area.'],['volume','Volume','Participation','Reported traded volume.'],['rvol','Relative volume','Participation',intraday?'Completed candle volume compared with the same IST interval across up to 10 earlier sessions. At least five observations are required.':'Completed candle volume divided by the mean of the previous 20 candles.'],['sessionvwap','Session VWAP','Participation','Intraday only. Typical-price × volume; resets at each IST date.'],['customvwap','Anchored VWAP','Participation','Typical-price VWAP from your chosen candle; not a measure of each holder’s cost basis.'],['structure','Market structure · HH / HL / LH / LL','Structure','Labels the pivot candle after right-side bars close. A hollow marker shows confirmation. BOS / CHoCH require a candle close.'],
+ ['smartZoneMap','Smart Zone Map (R/S Zones)','Structure','Shaded supply/demand zones (SZM 10/14/0.4/0.8/3/1.5/20/1/2.5) with touches, score, Break markers, and Next Resistance/Support HUD.'],
  ['swingLevels','Calculated support & resistance','Structure','Shows the strongest visible support and resistance. Enable secondary levels below for more confirmed swings.'],
  ['eventAnchor','High-volume event levels','Auction market','Rolling 20 prior confirmed five-minute candles in the same session. Marks the high, low and volume-weighted typical price since the largest volume candle. A close beyond an edge leaves that event range.'],
  ['rangeContext','Prior 20-bar range','Structure','Highest high and lowest low of the 20 bars before the viewed candle.'],
@@ -615,7 +617,7 @@ let needsDefaultSpan=!initialView?.span;if(chartActions)host.querySelector('.cha
   context.beginPath();context.moveTo(left,y(zone.price));context.lineTo(w-right,y(zone.price));context.stroke();context.restore();
   referenceLevels.push({value:zone.price,label:zone.kind||zone.references?.join(' + ')||'Important range',color,signature});
  }
-drawOverlays(context,{data,start,x,y,left,right:w-right,top,priceH,state,colors,referenceLevels,structureLabels,register,frame:intraday?'intraday':frame,profile:profileSnapshot});if(blueprint&&end>=bars.length-3)drawBlueprintOverlay(context,blueprint,{data,start,times:timeIndex,x,y,left,right:w-right,width,futureCols,top,priceH,colors,tokens,drawingLabels});if(appearance.mode!=='line')for(let i=0;i<data.length;i++){
+drawOverlays(context,{data,start,x,y,left,right:w-right,top,priceH,state,colors,referenceLevels,structureLabels,register,frame:intraday?'intraday':frame,profile:profileSnapshot,smartZoneMap:smartZones});if(blueprint&&end>=bars.length-3)drawBlueprintOverlay(context,blueprint,{data,start,times:timeIndex,x,y,left,right:w-right,width,futureCols,top,priceH,colors,tokens,drawingLabels});if(appearance.mode!=='line')for(let i=0;i<data.length;i++){
  const b=appearance.mode==='heikin'?data[i].heikin:data[i],up=b.c>=b.o;
  const breakout=data[i].goldBreakout;
  const candleColor=breakout?goldColor:up?candleUp:candleDown;
@@ -1587,8 +1589,8 @@ canvas.addEventListener('wheel',ev=>{ev.preventDefault();const r=canvas.getBound
   canvas.addEventListener('pointerleave',()=>{for(const fn of linkGroup)if(fn!==syncTime)fn(null)});
  }
  const onThemeChange=()=>{invalidateStyleCache();queueDraw()};
- let lastObsW=0;
- const observer=new ResizeObserver(entries=>{const nw=entries[0]?.contentRect?.width||0;if(Math.abs(nw-lastObsW)>2||!lastObsW){lastObsW=nw;invalidateStyleCache();queueDraw();}});
+ // A height-only layout change also changes the available drawing area.
+ const observer=new ResizeObserver(() => { invalidateStyleCache(); queueDraw(); });
  observer.observe(host);
  const viewportResize=()=>{if(Math.abs(window.innerWidth-lastViewportW)>1||expanded){lastViewportW=window.innerWidth;lockedChartHeight=0;queueDraw();}};
  window.addEventListener('resize',viewportResize);

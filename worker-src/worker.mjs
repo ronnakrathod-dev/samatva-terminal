@@ -40,8 +40,8 @@ const getRotation=()=>_rotation||(_rotation=Lazy.rotation().create(P,Public,Symb
 const getHoldings=()=>_holdings||(_holdings=Lazy.holdings().create(P));
 import { fetchLeaderboardFromDb, fetchExcursionDatasetFromDb, fetchValidationReportFromDb } from './research/research-store.mjs';
 import { runDailyResearchIngestion } from './research/daily-cron.mjs';
-const reads=new Set(['alpha-screener','bullish-confirmation','index-ticker','stock-futures-snapshot','futures-oi-series','sector-snapshot','money-flow','insiders','ownership-index','price-extremes','smart-money','company-lens','market-breadth','participation-watch','sector-performance','action-review','assurance','rotation','session','resolve','symbols','connections','quotes','history','intraday-history','company','analytics','filings','radar','pro','peers','research-meta','quant','automatic-research','original-financials','financial-peers','governance','disclosures','data-health','sources','derivatives-levels','derivatives-desk','compounders','research-forward']);
-const computes=new Set(['backtest','strategy-scan','strategy-validation','dcf','rule-study','rank-validation','reverse-dcf','scan','oracle','singularity','trade-plan','breakout-engine','portfolio-benchmarks']),budgets=new Map(),staleQuotes=new Map(),postJsonCache=new Map();
+const reads=new Set(['index-ticker','stock-futures-snapshot','futures-oi-series','sector-snapshot','money-flow','insiders','ownership-index','price-extremes','smart-money','company-lens','market-breadth','participation-watch','sector-performance','action-review','assurance','rotation','session','resolve','symbols','connections','quotes','history','intraday-history','company','analytics','filings','radar','pro','peers','research-meta','quant','automatic-research','original-financials','financial-peers','governance','disclosures','data-health','sources','derivatives-levels','derivatives-desk','compounders','research-forward']);
+const computes=new Set(['backtest','strategy-scan','strategy-validation','dcf','rule-study','rank-validation','reverse-dcf','scan','breakout-engine','portfolio-benchmarks']),budgets=new Map(),staleQuotes=new Map(),postJsonCache=new Map();
 const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const settled=async fn=>{try{return{ok:true,data:await fn()}}catch(e){return{ok:false,error:e.message,code:e.code}}};
@@ -67,7 +67,7 @@ const freshnessLabel=(ms,nowMs)=>{if(!Number.isFinite(ms))return 'Timestamp unav
 async function timedProbe(fn){const started=Date.now();try{const data=await fn();return {ok:true,data,latencyMs:Date.now()-started};}catch(e){return {ok:false,error:e?.message||'Unavailable',httpStatus:e?.httpStatus||e?.status||null,latencyMs:Date.now()-started};}}
 const swCleanupScript=`self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>{e.waitUntil((async()=>{try{const keys=await caches.keys();await Promise.all(keys.map(k=>caches.delete(k)));}catch{}try{await self.registration.unregister();}catch{}try{const cls=await self.clients.matchAll({type:'window'});for(const c of cls)c.navigate(c.url);}catch{}})());});`;
 
-export default {async fetch(request,env){const url=new URL(request.url);if(url.pathname==='/share-config.json')return response({url:url.origin,websiteURL:url.origin});if(url.pathname==='/desk')return Response.redirect(url.origin+'/',302);if(url.pathname==='/sw.js'||url.pathname==='/service-worker.js')return new Response(swCleanupScript,{status:200,headers:{'Content-Type':'application/javascript; charset=utf-8',...noCacheHeaders}});if(!url.pathname.startsWith('/api/')){const asset=await env.ASSETS.fetch(request);const result=new Response(asset.body,asset);result.headers.set('X-Content-Type-Options','nosniff');result.headers.set('Referrer-Policy','no-referrer');if(['/','/index.html','/startup.js','/manifest.webmanifest'].includes(url.pathname))result.headers.set('Cache-Control','no-cache, no-store, must-revalidate');const google=authEnabled(env)?' https://accounts.google.com/gsi/':'';result.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'"+google+"; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'"+google+"; img-src 'self' data:; connect-src 'self' wss://equora-research.equora-public.workers.dev wss://*.upstox.com"+google+"; frame-src 'self'"+google+"; form-action 'self' https://kite.zerodha.com; font-src 'self'; base-uri 'none'; frame-ancestors 'none'");if(google)result.headers.set('Cross-Origin-Opener-Policy','same-origin-allow-popups');return result;}
+export default {async fetch(request,env){const url=new URL(request.url);if(url.pathname==='/share-config.json')return response({url:url.origin,websiteURL:url.origin});if(url.pathname==='/desk')return Response.redirect(url.origin+'/',302);if(url.pathname==='/sw.js'||url.pathname==='/service-worker.js')return new Response(swCleanupScript,{status:200,headers:{'Content-Type':'application/javascript; charset=utf-8',...noCacheHeaders}});if(!url.pathname.startsWith('/api/')){const asset=await env.ASSETS.fetch(request);const result=new Response(asset.body,asset);result.headers.set('X-Content-Type-Options','nosniff');result.headers.set('Referrer-Policy','no-referrer');if(['/','/index.html','/startup.js','/manifest.webmanifest'].includes(url.pathname))result.headers.set('Cache-Control','no-cache, no-store, must-revalidate');const google=authEnabled(env)?' https://accounts.google.com/gsi/':'';result.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'"+google+"; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'"+google+"; img-src 'self' data:; connect-src 'self' wss://equora-research.equora-public.workers.dev wss://*.upstox.com"+google+"; frame-src 'self'"+google+"; form-action 'self' https://kite.zerodha.com; font-src 'self'; base-uri 'none'; frame-ancestors 'self'");if(google)result.headers.set('Cross-Origin-Opener-Policy','same-origin-allow-popups');return result;}
  const reqStart=performance.now();
  const finish=(res,name)=>{
   const ms=performance.now()-reqStart;
@@ -99,10 +99,10 @@ export default {async fetch(request,env){const url=new URL(request.url);if(url.p
  if(name==='conviction-dossier')return finish(await routeConvictionDossier(request,env,url,{P,Public,monitor,Symbols}),name);
  if(name==='conviction-raw-batch'&&request.method==='POST')return finish(await routeConvictionRawBatch(request,env,url,{P,Public,monitor,Symbols}),name);
  if(name.startsWith('auth/'))return await googleAuth(request,env,url);
- if(['strategy-scan','strategy-validation','alpha-screener','derivatives-levels'].includes(name)&&!signedInUser(request,env)){
+ if(['strategy-scan','strategy-validation','derivatives-levels'].includes(name)&&!signedInUser(request,env)){
    return Response.json({error:'Sign in with Google to use this research tool.'},{status:401,headers:{'Cache-Control':'no-store'}});
  }
- if(['strategy-validation','alpha-screener','derivatives-levels'].includes(name)&&!isOwner(signedInUser(request,env),env)){
+ if(['strategy-validation','derivatives-levels'].includes(name)&&!isOwner(signedInUser(request,env),env)){
    return Response.json({error:'This research tool is in owner preview.'},{status:403,headers:{'Cache-Control':'no-store'}});
  }
  if(name.startsWith('fyers/'))return await routeFyers(request,env,url);
@@ -294,8 +294,6 @@ export default {async fetch(request,env){const url=new URL(request.url);if(url.p
    const low=rows=>rows.reduce((best,row)=>!best||row.l<best.l?row:best,null);
    return response({symbol:sym,source:h.source,first:bars[0]?.t,last,high:high(bars),yearHigh:high(recent),yearLow:low(recent)});
  }
- if(name==='bullish-confirmation')return finish(await P.cachedJsonResponse('edge-bullish:'+monitor.expectedEquityDate(),()=>Lazy.bullish().screen(P,monitor.flowScan),600000),name);
- if(name==='alpha-screener')return finish(await P.cachedJsonResponse('edge-alpha',()=>Lazy.alphaSnapshot(),600000),name);
  if(name==='stock-futures-snapshot'){
    const sym=symbol();
    const {at,rows}=await monitor.activeFutures();
@@ -526,11 +524,6 @@ export default {async fetch(request,env){const url=new URL(request.url);if(url.p
    return response(Lazy.assurance().assess({symbol:sym,history:h.data,historyError:h.code,quote:q.data,original:o.data}));
  }
  if(name==='data-health'){const sym=symbol(),[automatic,history,governance,actions]=await Promise.all([settled(()=>research(sym)),settled(()=>Public.history(sym,'5y')),settled(()=>getGovernance().get(sym)),settled(()=>Public.corporateActions(sym))]);return response(Lazy.health().build({symbol:sym,automatic,history,governance,actions}));}
- if(name==='oracle'){
-  const keyHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(args)))),b=>b.toString(16).padStart(2,'0')).join('').slice(0,24);
-  return finish(await P.cachedJsonResponse('edge-post:oracle:'+keyHash,()=>Lazy.oracle().runOracleRequest(args),120000),name);
- }
- if(name==='trade-plan')return finish(response(await Lazy.tradePlan().runTradePlan(args)),name);
  if(name==='breakout-engine'){
    const action=String(args.action||'analyze').trim();
    const boHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(args)))),b=>b.toString(16).padStart(2,'0')).join('').slice(0,24);
@@ -554,13 +547,6 @@ export default {async fetch(request,env){const url=new URL(request.url);if(url.p
     }
     return bo.runBreakoutEngineRequest(args);
    },action==='baskets'||action==='universe'?300000:120000),name);
- }
- if(name==='singularity'){
-   if(args.action==='validate_paper_order'||args.action==='ask_ai'){
-     return finish(response(await Lazy.singularity().runSingularityRequest(args,env)),name);
-   }
-   const singHash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(args)))),b=>b.toString(16).padStart(2,'0')).join('').slice(0,24);
-   return finish(await P.cachedJsonResponse('edge-post:sing:'+singHash,()=>Lazy.singularity().runSingularityRequest(args,env),120000),name);
  }
  if(name==='portfolio-benchmarks')return finish(response(await routePortfolioBenchmarks(args,Public,P)),name);
  if(name==='derivatives-levels')return finish(await P.cachedJsonResponse('edge-deriv:'+(url.searchParams.get('symbol')||'NIFTY').trim().toUpperCase(),()=>routeDerivativesLevels(url.searchParams.get('symbol')||'NIFTY',monitor,P),45000),name);
