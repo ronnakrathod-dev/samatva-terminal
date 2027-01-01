@@ -1,7 +1,7 @@
 import './interaction.js'
 const groups=[
  ['Core',[['desk','Market desk'],['technicals','Charts'],['watch-quotes','Watchlist'],['fundamentals','Companies'],['business','Filings & peers']]],
- ['Research & Scoring',[['compounders','Compounders (>1Y)'],['breakout-radar','Breakout & pullback'],['strategy-backtest','Strategy backtest'],['journal','Research journal']]],
+ ['Research & Scoring',[['conviction','Conviction (0–100)'],['breakout-radar','Breakout & pullback'],['compounders','Compounders (>1Y)'],['strategy-backtest','Strategy backtest'],['journal','Research journal']]],
  ['Markets & Flow',[['market-breadth','Market breadth'],['rotation','Sector rotation'],['money-flow','Money flow'],['exchange-of-hands','Ownership deals'],['derivatives','Derivatives']]]
 ];
 const destinations=new Map([...document.querySelectorAll('#terminal-nav [data-destination]')].map(a=>[a.dataset.destination,a]));
@@ -23,7 +23,7 @@ function initWorkspaceDirectory(){
  const footer=nav.querySelector('.nav-mobile-tools');
  for(const link of nav.querySelectorAll('a[data-destination]')){
   const route=link.dataset.destination;
-  if(['business','fundamentals','technicals','breakout-radar','compounders'].includes(route)){
+  if(['business','fundamentals','technicals','conviction','breakout-radar','compounders'].includes(route)){
    link.addEventListener('click',()=>{
     try{
      const current=new URLSearchParams(location.hash.split('?')[1]);
@@ -39,12 +39,14 @@ function initWorkspaceDirectory(){
  empty.hidden=true;
  nav.insertBefore(empty,footer);
  function filter(){
+  const owner=document.documentElement.dataset.ownerAccount==='1';
   const words=search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   let matches=0;
   for(const group of nav.querySelectorAll('.nav-group')){
    const label=group.querySelector('.nav-group-label')?.textContent||'';
    const links=[...group.querySelectorAll('a')];
    for(const link of links){
+    if(link.dataset.destination==='derivatives'&&!owner){link.hidden=true;continue;}
     const term=(label+' '+link.textContent).toLowerCase();
     link.hidden=!words.every(word=>term.includes(word));
    }
@@ -58,6 +60,7 @@ function initWorkspaceDirectory(){
  window.addEventListener('equora-account-change',ev=>{
   const isOwn=Boolean(ev?.detail?.user?.owner===true);
   document.documentElement.dataset.ownerAccount=isOwn?'1':'0';
+  for(const el of document.querySelectorAll('[data-destination="derivatives"]'))el.hidden=!isOwn;
   filter();
  });
  filter();
@@ -67,6 +70,7 @@ export function initWorkspaceUxShell(){
  initWorkspaceDirectory();
  const rail=document.querySelector('.folio-rail');
  rail.querySelector('nav').innerHTML=groups.map(([title,items])=>'<section><h2>'+title+'</h2>'+items.map(([key,label])=>navLink(key,label)).join('')+'</section>').join('');
+ for(const el of rail.querySelectorAll('[data-destination="derivatives"]'))el.hidden=document.documentElement.dataset.ownerAccount!=='1';
  const toggle=rail.querySelector('.rail-toggle');
  function compact(on){
   document.documentElement.classList.toggle('compact-workspace',on);toggle.setAttribute('aria-expanded',String(!on));
@@ -84,7 +88,7 @@ export function initWorkspaceUxShell(){
  window.addEventListener('hashchange',()=>closeSearch());mobile.addEventListener('change',()=>closeSearch());
  rail.querySelector('footer').innerHTML=navLink('connections','Data sources');
  const dock=document.querySelector('.terminal-dock');
- const dockItems=[...groups[0][1].filter(([key])=>key!=='business'),['derivatives','F&O']];
+ const dockItems=groups[0][1].filter(([key])=>key!=='business');
  dock.innerHTML=dockItems.map(([key,name])=>navLink(key,key==='technicals'?'Chart':key==='desk'?'Desk':key==='fundamentals'?'Research':name)).join('')+'<button type="button" data-open-directory aria-haspopup="dialog"><span aria-hidden="true">⋯</span>More</button>';
  dock.querySelector('button').onclick=()=>document.querySelector('#workspace-launcher').showModal();
  dock.hidden=false;
@@ -107,6 +111,6 @@ export function updateWorkspaceShell(route){
  document.querySelector('[data-current-section]').textContent=group?.[0]||'Account';
  document.querySelector('[data-current-page]').textContent=here;
  const dock=document.querySelector('.terminal-dock [data-open-directory]');
- if(group!==groups[0]&&route!=='derivatives')dock.setAttribute('aria-current','location');else dock.removeAttribute('aria-current');
+ if(group!==groups[0])dock.setAttribute('aria-current','location');else dock.removeAttribute('aria-current');
 }
 

@@ -17,6 +17,7 @@ const lazyRoute=(load,pick)=>async ctx=>{const m=await load();if(ctx.valid())ret
 const routes={
  journal:lazyRoute(()=>import('/reliability.js'),'journal'),
  desk:marketDesk,
+ conviction:lazyRoute(()=>import('/compounders-workspace.js'),'compoundersWorkspace'),
  'breakout-radar':lazyRoute(()=>import('/breakout-workspace.js'),'breakoutLab'),
  compounders:lazyRoute(()=>import('/compounders-workspace.js'),'compoundersWorkspace'),
  derivatives:lazyRoute(()=>import('/derivatives-desk.js'),'derivativesDesk'),
@@ -32,8 +33,8 @@ const routes={
  connections,
  'money-flow':lazyRoute(()=>import('/money-flow.js'),'moneyFlow')
 };
-const titles={journal:'Research journal','breakout-radar':'Breakout & pullback',compounders:'Multibagger & Compounders',derivatives:'Derivatives Desk','strategy-backtest':'Strategy backtest',business:'Filings & peers','exchange-of-hands':'Ownership changes',fundamentals:'Company research',desk:'Market desk','watch-quotes':'Watchlist','market-breadth':'Market breadth',legal:'Terms & privacy',technicals:'Charts',rotation:'Sector rotation',connections:'Data sources','money-flow':'Money flow'}
-const aliases={pulse:'desk',portfolio:'watch-quotes','client-deals':'exchange-of-hands',conviction:'compounders','conviction-engine':'compounders',emerging:'market-breadth',horizons:'fundamentals',breakouts:'breakout-radar',pullback:'breakout-radar',options:'derivatives','option-chain':'derivatives',greeks:'derivatives',fo:'derivatives',multibagger:'compounders','long-term':'compounders','bullish-confirmation':'technicals',terms:'legal',privacy:'legal',disclaimer:'legal',benchmark:'market-breadth','smart-money':'exchange-of-hands',insider:'exchange-of-hands',internals:'money-flow',settings:'connections',data:'connections'}
+const titles={journal:'Research journal',conviction:'Conviction Engine','breakout-radar':'Breakout & pullback',compounders:'Multibagger & Compounders',derivatives:'Derivatives Desk','strategy-backtest':'Strategy backtest',business:'Filings & peers','exchange-of-hands':'Ownership changes',fundamentals:'Company research',desk:'Market desk','watch-quotes':'Watchlist','market-breadth':'Market breadth',legal:'Terms & privacy',technicals:'Charts',rotation:'Sector rotation',connections:'Data sources','money-flow':'Money flow'}
+const aliases={pulse:'desk',portfolio:'watch-quotes','client-deals':'exchange-of-hands','conviction-engine':'conviction',emerging:'market-breadth',horizons:'fundamentals',breakouts:'breakout-radar',pullback:'breakout-radar',options:'derivatives','option-chain':'derivatives',greeks:'derivatives',fo:'derivatives',multibagger:'compounders','long-term':'compounders','bullish-confirmation':'technicals',terms:'legal',privacy:'legal',disclaimer:'legal',benchmark:'market-breadth','smart-money':'exchange-of-hands',insider:'exchange-of-hands',internals:'money-flow',settings:'connections',data:'connections'}
 
 function legalDesk(ctx){
  ctx.root.innerHTML=U.head('Terms, Privacy & Research Disclaimer','Important regulatory, execution, and browser-storage disclosures for Samatva Terminal.','<a class="button" href="#technicals">Back to Charts</a>','Legal & Provenance')+
@@ -151,7 +152,7 @@ async function technicals(ctx){
   history.replaceState(history.state,'','#technicals?'+params);
  }
  save('aetherV8Symbol',symbol);symbolField.value=symbol;
- ctx.root.innerHTML='<header class="chart-workspace-head"><div class="chart-heading"><h1>'+U.esc(symbol)+'</h1><span class="chart-exch-badge">NSE</span></div><div class="chart-header-actions"><a class="button" href="#compounders?view=dossier&symbol='+encodeURIComponent(symbol)+'">Odds ↗</a><button type="button" id="chart-head-watch" class="chart-watch-pill" aria-pressed="false">☆ Watch</button><details class="instrument-actions"><summary aria-label="Symbol actions" title="Symbol actions">⋯</summary><div class="instrument-action-popover"><a class="rx-link" href="#business?symbol='+encodeURIComponent(symbol)+'">Filings &amp; peers</a><div id="chart-queue"></div><div data-saved-chart-menu></div></div></details></div></header><div id="technical-terminal">'+U.loading('Opening chart…')+'</div>';
+ ctx.root.innerHTML='<header class="chart-workspace-head"><div class="chart-heading"><h1>'+U.esc(symbol)+'</h1><span class="chart-exch-badge">NSE</span></div><div class="chart-header-actions"><a class="button" href="#conviction?view=confirm&symbol='+encodeURIComponent(symbol)+'">Confirm ↗</a><button type="button" id="chart-head-watch" class="chart-watch-pill" aria-pressed="false">☆ Watch</button><details class="instrument-actions"><summary aria-label="Symbol actions" title="Symbol actions">⋯</summary><div class="instrument-action-popover"><a class="rx-link" href="#business?symbol='+encodeURIComponent(symbol)+'">Filings &amp; peers</a><div id="chart-queue"></div><div data-saved-chart-menu></div></div></details></div></header><div id="technical-terminal">'+U.loading('Opening chart…')+'</div>';
  chartQueue(ctx.root.querySelector('#chart-queue'),symbol);
  const headWatch=ctx.root.querySelector('#chart-head-watch');
  const syncHeadWatch=()=>{
@@ -220,9 +221,6 @@ async function navigate(){
   history.replaceState(history.state,'','#'+route+(params.size?'?'+params:''));
  }
  document.body.dataset.route=route;
- document.body.style.overflow='';
- document.documentElement.style.overflow='';
- delete document.documentElement.dataset.mobileNav;
  document.title='Samatva Terminal · '+titles[route];
  updateWorkspaceShell(route);
  for(const link of document.querySelectorAll('[data-destination]')){
@@ -232,7 +230,7 @@ async function navigate(){
  window.scrollTo({top:0,behavior:'instant'});
  const selected=new URLSearchParams(query)
  const NON_EQUITY=new Set(['NIFTY','BANKNIFTY','SENSEX','INDIA_VIX','NIFTY500','FINNIFTY','MIDCPNIFTY']);
- const STOCK_ROUTES=new Set(['technicals','fundamentals','business','breakout-radar','compounders','derivatives','strategy-backtest','exchange-of-hands']);
+ const STOCK_ROUTES=new Set(['technicals','fundamentals','business','conviction','breakout-radar','compounders','derivatives','strategy-backtest','exchange-of-hands']);
  if(STOCK_ROUTES.has(route)){
   const savedSym=sessionStorage.getItem('samatva:active-symbol')||sessionStorage.getItem('research-company')||read('aetherV8Symbol');
   if(!selected.has('symbol')&&savedSym)selected.set('symbol',savedSym);
@@ -273,7 +271,7 @@ document.querySelector('#global-search').onsubmit=async event=>{
  try{
   const symbol=await D.resolveSymbol(symbolField.value);
   const cur=document.body.dataset.route;
-  const stayRoutes=new Set(['technicals','fundamentals','business','breakout-radar','compounders','derivatives','strategy-backtest','exchange-of-hands']);
+  const stayRoutes=new Set(['technicals','fundamentals','business','conviction','breakout-radar','compounders','derivatives','strategy-backtest','exchange-of-hands']);
   const target=stayRoutes.has(cur)?cur:'fundamentals';
   location.hash=target+'?'+new URLSearchParams({symbol});
  }
@@ -285,8 +283,10 @@ document.querySelector('#global-search').onsubmit=async event=>{
 const cmdkDlg=document.querySelector('#ab-cmdk'),cmdkInput=document.querySelector('#ab-cmdk-input'),cmdkList=document.querySelector('#ab-cmdk-list');
 let cmdkIdx=0;
 const cmdActions=[
- {id:'r-comp',label:'Multibagger & Compounders (>1Y) · Risk-Adjusted Odds',run:()=>location.hash='#compounders'},
+ {id:'r-leading',label:'Leading Edge · P7, Risk First, VCP and Logistic',run:()=>location.hash='#conviction?view=leading'},
+ {id:'r-conv',label:'Conviction Engine',run:()=>location.hash='#conviction'},
  {id:'r-bo',label:'Breakout & pullback · S2P R25 · L10',run:()=>location.hash='#breakout-radar'},
+ {id:'r-comp',label:'Multibagger & High-Growth Compounders (>1Y)',run:()=>location.hash='#compounders'},
  {id:'r-deriv',label:'Derivatives Desk · Strike Chain, Greeks & Party OI',run:()=>location.hash='#derivatives'},
  {id:'r-test',label:'Strategy backtest',run:()=>location.hash='#strategy-backtest'},
  {id:'r-fund',label:'Company fundamentals',run:()=>location.hash='#fundamentals'},
@@ -316,7 +316,7 @@ const cmdActions=[
 function renderCmdk(){
  if(!cmdkList)return;
  const q=(cmdkInput?.value||'').trim().toLowerCase();
- let items=cmdActions.filter(a=>!q||a.label.toLowerCase().includes(q)||a.hint?.toLowerCase().includes(q));
+ let items=cmdActions.filter(a=>(a.id!=='r-deriv'||isOwnerAccount())&&(!q||a.label.toLowerCase().includes(q)||a.hint?.toLowerCase().includes(q)));
  if(q&&/^[a-z0-9&.\-]{2,15}$/i.test(q)){
   const sym=q.toUpperCase();
   if(!items.some(i=>i.label==='Symbol: '+sym)){

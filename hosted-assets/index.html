@@ -8,15 +8,15 @@
   <title>Samatva Terminal · Market desk</title>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Samatva">
-  <link rel="manifest" href="/manifest.webmanifest?v=d5fb2586563d">
+  <link rel="manifest" href="/manifest.webmanifest?v=d720a99989c4">
   <link rel="apple-touch-icon" href="/icons/samatva-192.png">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/market.bundle.css?v=ae5d5b231688">
-  <meta name="equora-worker" content="/compute-worker.bundle.js?v=cf759914e136">
+  <link rel="stylesheet" href="/market.bundle.css?v=fe5e8c819678">
+  <meta name="equora-worker" content="/compute-worker.bundle.js?v=a13c8a5f5508">
   <script defer src="/install.js"></script>
   <script defer src="/startup.js?v=dfa29f4a8795"></script>
-  <script type="module" src="/workspace.bundle.js?v=f37948956ef3"></script>
+  <script type="module" src="/workspace.bundle.js?v=4edb26d563ab"></script>
 <style>
 .watch-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding-right:8px;border-bottom:1px solid var(--t-rule,#303844)}
 .watch-row .quote-pick{min-width:0;width:100%;overflow-wrap:anywhere}
@@ -162,9 +162,9 @@ body .terminal-dock:not([hidden]){grid-template-columns:repeat(5,minmax(0,1fr))!
 <a href="#fundamentals" data-destination="fundamentals"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 20h18M6 16v-5m5 5V5m5 11V8"/></svg><span class="nav-label">Companies</span></a>
 <a href="#business" data-destination="business"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg><span class="nav-label">Filings &amp; peers</span></a>
 </div>
-<div class="nav-group" data-nav-group="Research & Scoring"><div class="nav-group-label">Research &amp; Scoring</div>
-<a href="#compounders" data-destination="compounders"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 20l5-6 4 3 7-11M15 6h5v5"/></svg><span class="nav-label">Compounders (&gt;1Y)</span></a>
+<div class="nav-group" data-nav-group="Research & Scoring"><div class="nav-group-label">Research &amp; Scoring</div><a href="#conviction" data-destination="conviction"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 19V9m6 10V5m6 14v-6m6 6V3"/></svg><span class="nav-label">Conviction (0–100)</span></a>
 <a href="#breakout-radar" data-destination="breakout-radar"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 18l7-8 5 4 8-11m-7 0h7v7"/></svg><span class="nav-label">Breakout &amp; pullback</span></a>
+<a href="#compounders" data-destination="compounders"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 20l5-6 4 3 7-11M15 6h5v5"/></svg><span class="nav-label">Compounders (&gt;1Y)</span></a>
 <a href="#strategy-backtest" data-destination="strategy-backtest"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3v18h18M6 14l4-6 5 7 6-9"/></svg><span class="nav-label">Strategy backtest</span></a>
 <a href="#journal" data-destination="journal"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 3v18h18M6 14l4-6 5 7 6-9"/></svg><span class="nav-label">Research journal</span></a>
 </div>
@@ -173,7 +173,7 @@ body .terminal-dock:not([hidden]){grid-template-columns:repeat(5,minmax(0,1fr))!
 <a href="#rotation" data-destination="rotation"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16"/></svg><span class="nav-label">Sector rotation</span></a>
 <a href="#money-flow" data-destination="money-flow"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9c3.5-5 5.5 5 9 0s5.5 5 9 0M3 16c3.5-5 5.5 5 9 0s5.5 5 9 0"/></svg><span class="nav-label">Money flow</span></a>
 <a href="#exchange-of-hands" data-destination="exchange-of-hands"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 7h19l-5-5m6 15H3l5 5"/></svg><span class="nav-label">Ownership deals</span></a>
-<a href="#derivatives" data-destination="derivatives"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 12h16M7 6l5 6-5 6m10-12l-5 6 5 6"/></svg><span class="nav-label">Derivatives</span></a>
+<a href="#derivatives" data-destination="derivatives" hidden><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 12h16M7 6l5 6-5 6m10-12l-5 6 5 6"/></svg><span class="nav-label">Derivatives</span></a>
 <a href="#connections" data-destination="connections"><svg class="nav-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg><span class="nav-label">Data sources</span></a>
 </div>
 <div class="nav-mobile-tools">
