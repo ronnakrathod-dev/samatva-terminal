@@ -23,8 +23,8 @@ setTimeout(fail,295000)
 }catch{fail()}
 })();`;
 const broker=/^__Host-(?:samatva-kite|equora-(?:fyers|upstox))/;
-const allowed=/^\/(?:|index\.html|desk|startup\.js|scope\.js|upstox-wire\.js|workspace\.bundle\.js|compute-worker\.bundle\.js|market\.bundle\.css|v2\/[\w.-]+\.(?:css|js|html)|(?:terminal-tables|reading|chart-coach|decision-review|company-research|research-lab|samatva-surface|audit|signal)\.css|(?:chunks\/[\w.-]+\.js|fonts\/[\w.-]+\.woff2|history\/[\w.-]+\.json|(?:brand|icons)\/[\w.-]+\.(?:png|svg))|manifest\.webmanifest|favicon\.svg|equora-contours\.svg|robots\.txt|share-config\.json)$/;
-const common={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'SAMEORIGIN','X-Robots-Tag':'noindex, noarchive','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=()','Strict-Transport-Security':'max-age=31536000'};
+const allowed=/^\/(?:|index\.html|desk|startup\.js|scope\.js|upstox-wire\.js|workspace\.bundle\.js|compute-worker\.bundle\.js|market\.bundle\.css|(?:terminal-tables|reading|chart-coach|decision-review|company-research|research-lab|samatva-surface|audit|signal)\.css|(?:chunks\/[\w.-]+\.js|fonts\/[\w.-]+\.woff2|history\/[\w.-]+\.json|(?:brand|icons)\/[\w.-]+\.(?:png|svg))|manifest\.webmanifest|favicon\.svg|equora-contours\.svg|robots\.txt|share-config\.json)$/;
+const common={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','X-Robots-Tag':'noindex, noarchive','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=()','Strict-Transport-Security':'max-age=31536000'};
 const deny=(code=401)=>Response.json({error:code===401?'Sign in with Google.':'Request unavailable.'},{status:code,headers:common});
 export function scopeId(user,env){return createHmac('sha256',env.EQUORA_AUTH_KEY).update('workspace:'+user.sub).digest('hex').slice(0,32)}
 function finish(r,scope,html=false){
